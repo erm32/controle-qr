@@ -1,22 +1,28 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1b7f4b">
-<title>Éclairages de sécurité</title>
+<meta name="theme-color" content="#0f3d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Éclairage sécu">
+<title>Contrôle de l'éclairage de sécurité</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
-<div id="app"></div>
-<div id="modal" hidden></div>
-<div id="toast" hidden></div>
-<script src="core.js"></script>
-<script src="engine.js"></script>
-<script src="export.js"></script>
-<script src="app.js"></script>
+<div id="app">
+  <header id="hdr" class="noprint"></header>
+  <nav id="tabs" class="noprint" role="tablist"></nav>
+  <main id="view"></main>
+</div>
+<div id="modal" class="noprint" hidden></div>
+<div id="toast" class="noprint" role="status" aria-live="polite"></div>
+
+<script src="config.js?v=22"></script>
+<script src="app.js?v=22" defer></script>
 </body>
 </html>
