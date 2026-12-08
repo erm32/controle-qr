@@ -57,12 +57,18 @@
   function toast(msg) { $toast.textContent = msg; $toast.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $toast.hidden = true; }, 2600); }
   let modalResolve = null;
   function closeModal(r) { if (!modalOpen) return; modalOpen = false; $modal.hidden = true; $modal.innerHTML = ''; const f = modalResolve; modalResolve = null; if (f) f(r); flush(); }
+  /* type de matériel : choisi dans la liste ; les types se créent avec le bouton « + Type … » (comme les télécommandes) */
+  function typeOptions(cat, cur) {
+    const names = typeNames(cat); if (cur && !names.includes(cur)) names.push(cur);
+    return '<option value="">' + (names.length ? '— Choisir un type —' : '— Aucun type : créez-en avec « + Type » —') + '</option>' + names.map(n => '<option value="' + esc(n) + '"' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
+  }
   function fieldHtml(f) {
     const id = 'mf-' + f.id, val = f.value == null ? '' : f.value;
     if (f.type === 'note') return '<div class="mut" style="margin-top:8px">' + f.html + '</div>';
     if (f.type === 'checks') return (f.label ? '<label class="f">' + esc(f.label) + '</label>' : '') + Object.keys(f.options).map(k => '<label class="chk"><input type="checkbox" data-chk="' + f.id + '" value="' + k + '"><span>' + esc(f.options[k]) + '</span></label>').join('');
     let inner;
-    if (f.type === 'select') inner = '<select id="' + id + '">' + f.options.map(o => '<option value="' + esc(o.v) + '"' + (o.v === val ? ' selected' : '') + '>' + esc(o.l) + '</option>').join('') + '</select>';
+    if (f.type === 'typesel') inner = '<select id="' + id + '">' + typeOptions(f.cat, val) + '</select>';
+    else if (f.type === 'select') inner = '<select id="' + id + '">' + f.options.map(o => '<option value="' + esc(o.v) + '"' + (o.v === val ? ' selected' : '') + '>' + esc(o.l) + '</option>').join('') + '</select>';
     else if (f.type === 'textarea') inner = '<textarea id="' + id + '">' + esc(val) + '</textarea>';
     else inner = '<input id="' + id + '" type="' + (f.type || 'text') + '" value="' + esc(val) + '"' + (f.list ? ' list="dl-' + f.id + '"' : '') + (f.inputmode ? ' inputmode="' + f.inputmode + '"' : '') + (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') + (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '') + ' autocomplete="off"' + (f.cls ? ' class="' + f.cls + '"' : '') + '>' + (f.list ? '<datalist id="dl-' + f.id + '">' + f.list.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' : '');
     return '<label class="f" for="' + id + '">' + esc(f.label) + '</label>' + inner;
@@ -152,7 +158,7 @@
   }
   function renderLogin() {
     const agents = Object.values(S().agents).filter(a => a.active !== false).sort((a, b) => C.natCmp(a.name, b.name));
-    if (!agents.length) return '<div class="center"><h1>Éclairages de sécurité</h1><p>Aucun agent n\'existe encore. Créez le premier agent (nom et code PIN à 6 chiffres).</p><p><button class="btn pri block" data-a="newagent">Créer le premier agent</button></p><p><button class="btn block" data-a="syncnow">Actualiser</button></p><p class="mut">' + (eng.lastError ? 'Serveur injoignable pour le moment.' : '') + '</p></div>';
+    if (!agents.length) return '<div class="center"><h1>Éclairages de sécurité</h1><p>Aucun agent n\'existe encore. Créez le premier agent (nom et code PIN à 6 chiffres).</p><p><button class="btn pri block" data-a="newagent">Créer le premier agent</button></p><p><button class="btn block" data-a="syncnow">Actualiser</button></p>' + (eng.lastError ? '<div class="warn"><b>Serveur injoignable.</b> Les agents existants viennent du serveur : ne créez pas de nouvel agent ici, vous seriez séparé de vos données. Vérifiez l\'adresse du serveur et la clé d\'accès.</div><p><button class="btn block" data-a="resetconn">Modifier l\'adresse du serveur et la clé</button></p>' : '') + '</div>';
     return '<div class="center"><h1>Éclairages de sécurité</h1><label class="f">Agent</label><select id="lg-agent">' + agents.map(a => '<option value="' + esc(a.id) + '"' + (a.id === LS.get('baes.agent') ? ' selected' : '') + '>' + esc(a.name) + '</option>').join('') + '</select>' +
       '<label class="f">Code PIN (6 chiffres)</label><input class="pin" id="lg-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">' + (ui.loginErr ? '<div class="err">' + esc(ui.loginErr) + '</div>' : '') +
       '<p><button class="btn pri block" data-a="login">Entrer</button></p><p><button class="btn block" data-a="newagent">Nouvel agent</button></p></div>';
@@ -186,13 +192,13 @@
         (lights.length ? '<div class="grid">' + cells + '</div>' : '<div class="warn">Aucun éclairage sur cet étage. Ajoutez-les avec le bouton ci-dessous.</div>') +
         '<p class="mut">! anomalie en cours · « à faire » / « en retard » : contrôle annuel · « échu » : anomalie dont l\'échéance annuelle est aussi dépassée · point blanc : télécommande en attente d\'affectation</p>' +
         '<div class="row"><button class="btn pri" data-a="validatefloor"' + (lights.length ? '' : ' disabled') + '>Tout valider sauf les rouges</button></div>' +
-        '<div class="row" style="margin-top:8px"><button class="btn" data-a="addlight">+ Éclairage / série</button></div>';
+        '<div class="row" style="margin-top:8px"><button class="btn" data-a="addlight">+ Éclairage / série</button><button class="btn" data-a="mg-type" data-k="light">+ Type d\'éclairage</button></div>';
     } else {
       const rs = C.remotesOf(s, si.id);
       body = (rs.length ? '<div class="card list">' + rs.map(r => {
         const st = C.status(s, r), n = C.lightsOfRemote(s, r.id).length;
         return '<button class="item" data-a="open-remote" data-id="' + r.id + '"><b>Télécommande n° ' + esc(r.number) + ' <span class="badge ' + st.color + '">' + esc(stLabel(st)) + '</span></b><span class="mut">' + esc([r.typeName, r.ref, r.place].filter(Boolean).join(' · ')) + ' — ' + plural(n, 'éclairage', 'éclairages') + '</span></button>';
-      }).join('') + '</div>' : '<div class="warn">Aucune télécommande sur ce site.</div>') + '<p class="mut">Les télécommandes appartiennent au site « ' + esc(si.name) + ' », pas à un étage.</p><button class="btn pri block" data-a="addremote">+ Télécommande</button>';
+      }).join('') + '</div>' : '<div class="warn">Aucune télécommande sur ce site.</div>') + '<p class="mut">Les télécommandes appartiennent au site « ' + esc(si.name) + ' », pas à un étage.</p><div class="row"><button class="btn pri" data-a="addremote">+ Télécommande</button><button class="btn" data-a="mg-type" data-k="remote">+ Type de télécommande</button></div>';
     }
     return top(si.name + ' › ' + b.name + ' › ' + f.name, true) + '<div class="tabs"><button data-a="tab" data-v="lights" class="' + (c.tab === 'lights' ? 'on' : '') + '">Éclairages</button><button data-a="tab" data-v="remotes" class="' + (c.tab === 'remotes' ? 'on' : '') + '">Télécommandes</button></div><main>' + body + '</main>';
   }
@@ -215,7 +221,7 @@
       '<div class="row" style="margin-top:10px"><button class="btn pri" data-a="control"' + (st.open ? ' disabled' : '') + '>Contrôler</button><button class="btn" data-a="declare">Déclarer une anomalie</button></div>' + (st.open ? '<p class="mut">Un éclairage avec anomalie ne peut être contrôlé qu\'après « Action réalisée ».</p>' : '') + '</div>' +
       anomList(l, 'light') +
       '<div class="card"><h2>Fiche</h2><label class="f">Numéro physique (saisi à la main)</label><input type="text" id="f-number"' + origAttr(l.number) + '>' +
-      '<label class="f">Type d\'équipement</label><input type="text" id="f-typeName" list="dl-types"' + origAttr(l.typeName) + '><datalist id="dl-types">' + typeNames('light').map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>' +
+      '<label class="f">Type d\'équipement</label><select id="f-typeName"' + origAttr(l.typeName) + '>' + typeOptions('light', l.typeName || '') + '</select>' +
       '<label class="f">Référence du matériel</label><input type="text" id="f-ref"' + origAttr(l.ref) + '>' +
       '<label class="f">Télécommande associée</label><select id="f-remoteId" data-orig="' + esc(remote ? remote.id : '') + '"><option value="">En attente d\'affectation de télécommande</option>' + remotes.map(r => '<option value="' + r.id + '"' + (remote && remote.id === r.id ? ' selected' : '') + '>Télécommande n° ' + esc(r.number) + (r.typeName ? ' — ' + esc(r.typeName) : '') + '</option>').join('') + '</select>' +
       '<label class="f">Observations</label><textarea id="f-obs" data-orig="' + esc(l.obs || '') + '">' + esc(l.obs || '') + '</textarea>' +
@@ -231,7 +237,7 @@
       anomList(r, 'remote') +
       '<div class="card"><h2>Fiche</h2><label class="f">Numéro</label><input type="text" id="f-number"' + origAttr(r.number) + '>' +
       '<label class="f">Emplacement dans le site</label><input type="text" id="f-place"' + origAttr(r.place) + '>' +
-      '<label class="f">Type</label><input type="text" id="f-typeName" list="dl-types"' + origAttr(r.typeName) + '><datalist id="dl-types">' + typeNames('remote').map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>' +
+      '<label class="f">Type</label><select id="f-typeName"' + origAttr(r.typeName) + '>' + typeOptions('remote', r.typeName || '') + '</select>' +
       '<label class="f">Référence</label><input type="text" id="f-ref"' + origAttr(r.ref) + '>' +
       '<label class="f">Observations</label><textarea id="f-obs" data-orig="' + esc(r.obs || '') + '">' + esc(r.obs || '') + '</textarea>' +
       '<div class="kv"><span>Date de remplacement</span><span>' + fmt(r.replacedAt) + '</span></div><div class="kv"><span>Dernier contrôle</span><span>' + fmt(r.lastControl) + '</span></div><div class="kv"><span>Prochain contrôle</span><span>' + fmt(st.next) + '</span></div>' +
@@ -382,7 +388,7 @@
     const remotes = C.remotesOf(s, site.id);
     const r = await modal({ title: 'Ajouter des éclairages', ok: 'Ajouter', autofocus: true, fields: [
       { id: 'number', label: 'Numéro physique (ou premier numéro d\'une série)', inputmode: 'text' }, { id: 'to', label: 'Dernier numéro de la série (facultatif, nombres entiers)', type: 'number' },
-      { id: 'typeName', label: 'Type d\'équipement', list: typeNames('light') }, { id: 'ref', label: 'Référence (pour un seul éclairage ; à compléter individuellement pour une série)' },
+      { id: 'typeName', label: 'Type d\'équipement', type: 'typesel', cat: 'light' }, { id: 'ref', label: 'Référence (pour un seul éclairage ; à compléter individuellement pour une série)' },
       { id: 'remoteId', label: 'Télécommande', type: 'select', options: [{ v: '', l: 'En attente d\'affectation de télécommande' }].concat(remotes.map(x => ({ v: x.id, l: 'Télécommande n° ' + x.number }))) },
       { id: 'replacedAt', label: 'Date de remplacement (facultatif)', type: 'date' }, { id: 'lastControl', label: 'Dernier contrôle connu (facultatif)', type: 'date' }],
     validate: (b, v) => { if (!v.number) return 'Indiquez le numéro physique.'; if (v.to) { const a = +v.number, z = +v.to; if (!/^\d+$/.test(v.number) || !/^\d+$/.test(v.to) || z < a) return 'Une série va d\'un entier à un entier plus grand ou égal.'; if (z - a >= 200) return '200 éclairages maximum à la fois.'; } return ''; } });
@@ -396,7 +402,7 @@
   }
   async function addRemote() {
     const s = S(), f = s.floors[ui.sel.floor], site = chainOf({ floorId: f.id }).site;
-    const r = await modal({ title: 'Ajouter une télécommande', ok: 'Ajouter', autofocus: true, fields: [{ id: 'number', label: 'Numéro' }, { id: 'place', label: 'Emplacement dans le site (libre)' }, { id: 'typeName', label: 'Type', list: typeNames('remote') }, { id: 'ref', label: 'Référence' }, { id: 'replacedAt', label: 'Date de remplacement (facultatif)', type: 'date' }, { id: 'lastControl', label: 'Dernier contrôle connu (facultatif)', type: 'date' }],
+    const r = await modal({ title: 'Ajouter une télécommande', ok: 'Ajouter', autofocus: true, fields: [{ id: 'number', label: 'Numéro' }, { id: 'place', label: 'Emplacement dans le site (libre)' }, { id: 'typeName', label: 'Type', type: 'typesel', cat: 'remote' }, { id: 'ref', label: 'Référence' }, { id: 'replacedAt', label: 'Date de remplacement (facultatif)', type: 'date' }, { id: 'lastControl', label: 'Dernier contrôle connu (facultatif)', type: 'date' }],
       validate: (b, v) => !v.number ? 'Indiquez le numéro.' : C.remotesOf(s, site.id).some(x => String(x.number) === v.number) ? 'Ce numéro existe déjà sur ce site.' : '' });
     if (!r) return; const v = r.v;
     await pickType('remote', v.typeName);
@@ -419,7 +425,7 @@
     const id = equipId(), e = C.equipOf(S(), id), isLight = !!S().lights[id];
     const r = await modal({ title: 'Remplacer ' + (isLight ? 'l\'éclairage n° ' : 'la télécommande n° ') + e.number, ok: 'Remplacer', autofocus: true,
       intro: '<div class="warn"><b>Remise à zéro complète.</b> Les anomalies, interventions et l\'historique actuels seront supprimés définitivement. Le numéro est conservé' + (isLight ? '.' : ', ainsi que les éclairages associés.') + ' Le remplacement vaut contrôle : prochain contrôle dans un an.</div>',
-      fields: [{ id: 'typeName', label: 'Nouveau type', value: e.typeName || '', list: typeNames(isLight ? 'light' : 'remote') }, { id: 'ref', label: 'Nouvelle référence' }, { id: 'replacedAt', label: 'Date de remplacement', type: 'date', value: C.today() }],
+      fields: [{ id: 'typeName', label: 'Nouveau type', value: e.typeName || '', type: 'typesel', cat: isLight ? 'light' : 'remote' }, { id: 'ref', label: 'Nouvelle référence' }, { id: 'replacedAt', label: 'Date de remplacement', type: 'date', value: C.today() }],
       validate: (b, v) => !v.typeName ? 'Indiquez le type.' : !v.ref ? 'Indiquez la référence.' : !v.replacedAt ? 'Indiquez la date.' : v.replacedAt > C.today() ? 'La date ne peut pas être dans le futur.' : '' });
     if (!r) return;
     await pickType(isLight ? 'light' : 'remote', r.v.typeName);
@@ -456,13 +462,14 @@
       await push('ent.del', { kind: isLight ? 'light' : 'remote', id: e.id }); history.back(); toast('Supprimé');
     },
     'export-xlsx'() { doExport('xlsx'); }, 'export-pdf'() { doExport('pdf'); },
+    resetconn() { LS.del('baes.key'); ui.setupErr = ''; render(); },
     logout() { session = null; LS.del('baes.agent'); ui.stack = [{ s: 'home' }]; ui.loginErr = ''; render(); },
     async syncnow() { await eng.sync(); if (eng.lastError && eng.lastError.code === 401) { LS.del('baes.key'); ui.setupErr = 'Clé d\'accès refusée par le serveur.'; } toast(eng.lastError ? (eng.lastError.code === 401 ? 'Clé refusée' : 'Serveur injoignable — vos données restent enregistrées sur ce téléphone') : 'Synchronisé'); render(); },
     async setkey() {
       const k = document.getElementById('key').value.trim(); if (!k) return;
       const u = document.getElementById('srv').value.trim(); if (u && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:|\/))/i.test(u)) { ui.setupErr = 'L\'adresse du serveur doit commencer par https://'; return render(); }
       LS.set('baes.server', u); LS.set('baes.key', k); ui.setupErr = ''; await eng.sync();
-      if (eng.lastError) { ui.setupErr = eng.lastError.code === 401 ? 'Clé d\'accès incorrecte.' : 'Serveur injoignable ou adresse incorrecte. Vérifiez l\'adresse et la connexion, puis réessayez.'; if (eng.lastError.code === 401) LS.del('baes.key'); }
+      if (eng.lastError) { ui.setupErr = eng.lastError.code === 401 ? 'Clé d\'accès incorrecte.' : 'Serveur injoignable ou adresse incorrecte. Vérifiez l\'adresse et la connexion, puis réessayez.'; if (eng.lastError.code === 401 || (eng.cursor === 0 && !eng.confirmed.length)) LS.del('baes.key'); }
       render();
     },
     login() {
