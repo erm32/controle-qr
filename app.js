@@ -60,11 +60,23 @@
   /* menu déroulant de types : choisir dans le catalogue ou « + Créer un nouveau type… » (champ de saisie qui apparaît) */
   function typeSelect(id, cat, cur, newId, extra) {
     const names = typeNames(cat); if (cur && !names.includes(cur)) names.push(cur);
-    return '<select id="' + id + '" data-typesel="' + newId + '"' + (extra || '') + '><option value="">— Choisir un type —</option>' + names.map(n => '<option value="' + esc(n) + '"' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '<option value="__new">+ Créer un nouveau type…</option></select>' +
-      '<input type="text" id="' + newId + '" hidden placeholder="Nom du nouveau type" autocomplete="off" style="margin-top:6px">';
+    return '<select id="' + id + '" data-typesel="' + newId + '" data-cat="' + cat + '"' + (extra || '') + '><option value="">— Choisir un type —</option>' + names.map(n => '<option value="' + esc(n) + '"' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '<option value="__new">+ Créer un nouveau type…</option></select>' +
+      '<div class="row" id="' + newId + '-row" hidden style="margin-top:6px"><input type="text" id="' + newId + '" placeholder="Nom du nouveau type" autocomplete="off"><button type="button" class="btn pri fit" data-newtype="' + id + '">Créer ce type</button></div>';
   }
   const readType = (selId, newId) => { const s = document.getElementById(selId), n = document.getElementById(newId); return !s ? '' : s.value === '__new' ? (n ? n.value.trim() : '') : s.value.trim(); };
-  document.addEventListener('change', e => { const s = e.target; if (s && s.dataset && s.dataset.typesel) { const n = document.getElementById(s.dataset.typesel); if (n) { n.hidden = s.value !== '__new'; if (!n.hidden) n.focus(); } } });
+  document.addEventListener('change', e => { const s = e.target; if (s && s.dataset && s.dataset.typesel) { const row = document.getElementById(s.dataset.typesel + '-row'); if (row) { row.hidden = s.value !== '__new'; if (!row.hidden) document.getElementById(s.dataset.typesel).focus(); } } });
+  /* « Créer ce type » : le type est enregistré tout de suite (partagé avec les autres téléphones), sans fermer le formulaire ni perdre la saisie en cours */
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-newtype]'); if (!b) return;
+    const sel = document.getElementById(b.dataset.newtype), inp = document.getElementById(sel.dataset.typesel), cat = sel.dataset.cat, name = inp.value.trim().replace(/\s+/g, ' ');
+    if (!name) { const er = document.getElementById('merr'); if (!$modal.hidden && er) er.textContent = 'Indiquez le nom du nouveau type.'; else toast('Indiquez le nom du nouveau type.'); return; }
+    const found = typeNames(cat).find(t => t.toLowerCase() === name.toLowerCase()), final = found || name;
+    if (!found) { quiet = true; try { await pickType(cat, name); } finally { quiet = false; } }
+    if (![...sel.options].some(o => o.value === final)) { const o = document.createElement('option'); o.value = o.textContent = final; sel.insertBefore(o, sel.querySelector('option[value="__new"]')); }
+    sel.value = final; inp.value = ''; document.getElementById(sel.dataset.typesel + '-row').hidden = true;
+    const er = document.getElementById('merr'); if (er) er.textContent = '';
+    if ($modal.hidden) toast(found ? 'Ce type existait déjà : sélectionné.' : 'Type « ' + final + ' » enregistré.');
+  });
   function fieldHtml(f) {
     const id = 'mf-' + f.id, val = f.value == null ? '' : f.value;
     if (f.type === 'note') return '<div class="mut" style="margin-top:8px">' + f.html + '</div>';
