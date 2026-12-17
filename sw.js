@@ -1,7 +1,7 @@
 // Service worker : permet d'ouvrir l'application sans réseau.
-var CACHE = 'cqr-v23';
+var CACHE = 'cqr-v24';
 var CDN = [];
-var SHELL = ['./', 'index.html', 'app.js', 'style.css', 'config.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+var SHELL = ['./', 'index.html', 'app.js', 'style.css', 'config.js', 'manifest.webmanifest', 'icon.svg', 'logo.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {

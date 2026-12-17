@@ -5,7 +5,7 @@
   var API = CFG.API || '';
   var MONTH = CFG.MONTHLY_DAYS || 30, YEAR = CFG.ANNUAL_DAYS || 365;
   var KEY = 'cqr.v1', SCHEMA = 2;
-  var VERSION = 'v23 (accueil par sites, sans onglets)';
+  var VERSION = 'v24 (accueil par sites, nouveau look)';
   var OKR = 'OK', BAD = 'À remplacer', SIG = 'Signalé en défaut';
   var DEFECTS = ['À remplacer', 'Batterie à changer', 'Défaut alimentation', 'Défaut télécommande', 'Signalé en défaut'];
   var DEFKEY = { BAD: 'À remplacer', BATT: 'Batterie à changer', ALIM: 'Défaut alimentation', TEL: 'Défaut télécommande' };
@@ -253,7 +253,7 @@
   });
 
   function renderHeader() {
-    var h = '<div class="brand">Éclairage de sécurité</div>';
+    var h = '<div class="brand"><img class="logo" src="logo.png" alt="" width="36" height="36">Éclairage de sécurité</div>';
     if (S.me) {
       var n = S.outbox.length, b;
       if (syncing) b = ['pend', 'Synchronisation…'];
@@ -312,6 +312,13 @@
                      : label + ' : reste ' + plural(limit - d, 'jour', 'jours') + ' (avant le ' + fmtDate(addDays(iso, limit)) + ')';
   }
   function dueCls(iso, limit) { var d = daysSince(iso); return d === null || d > limit ? 'bad' : (d > limit * 0.8 ? 'warn' : 'ok'); }
+  function badge(iso, lim, cls) {
+    var d = daysSince(iso), a, b;
+    if (d === null) { a = 'Jamais'; b = 'contrôlé'; }
+    else if (d > lim) { a = '+' + (d - lim) + ' j'; b = 'de retard'; }
+    else { a = (lim - d) + ' j'; b = 'restants'; }
+    return '<span class="badge b-' + cls + (a.length > 5 ? ' long' : '') + '"><b>' + a + '</b><small>' + b + '</small></span>';
+  }
   function sitesView() {
     var n1 = isN1();
     var rows = view().sites.map(function (so) {
@@ -321,26 +328,31 @@
     var h = '<h2 style="margin:4px 2px 4px">Sites</h2><p class="muted" style="margin:0 2px 12px">' + plural(rows.length, 'site', 'sites') + ' · ' +
       (n1 ? 'le contrôle mensuel le plus urgent en premier.' : 'le contrôle annuel (niveau 2) le plus urgent en premier.') + '</p>';
     if (!rows.length) return h + diagHtml('');
-    h += '<div class="list">' + rows.map(function (r) {
-      var so = r.so, main = n1 ? dueText(so.dm, MONTH, 'Mensuel') : dueText(so.da, YEAR, 'Annuel'), cls = n1 ? dueCls(so.dm, MONTH) : dueCls(so.da, YEAR);
-      return '<button class="item st-' + cls + '" data-act="gosite" data-v="' + esc(so.site) + '"><span class="l"><span class="n">' + esc(so.site) + '</span><br><span class="s"><b>' + esc(main) + '</b></span>' +
-        (n1 ? '' : '<br><span class="s">' + esc(dueText(so.dm, MONTH, 'Mensuel')) + '</span>') + '</span><span style="text-align:right">' + pills(r.t) + ' <span class="go">›</span></span></button>';
+    h += '<div class="cards">' + rows.map(function (r) {
+      var so = r.so, iso = n1 ? so.dm : so.da, lim = n1 ? MONTH : YEAR, main = n1 ? dueText(so.dm, MONTH, 'Mensuel') : dueText(so.da, YEAR, 'Annuel'), cls = dueCls(iso, lim);
+      return '<button class="sitecardx st-' + cls + '" data-act="gosite" data-v="' + esc(so.site) + '">' + badge(iso, lim, cls) + '<span class="l"><span class="n">' + esc(so.site) + '</span><span class="s"><b>' + esc(main) + '</b></span>' +
+        (n1 ? '' : '<span class="s">' + esc(dueText(so.dm, MONTH, 'Mensuel')) + '</span>') + '<span class="pl">' + pills(r.t) + '</span></span><span class="go">›</span></button>';
     }).join('') + '</div>';
     if (!n1) h += '<button class="btn sec" data-act="repall">Rapport de tous les sites</button>';
     return h;
   }
 
   /* Écran d'un site : compteurs, puis Zones, Télécommandes, Rapport */
+  var ICONS = {
+    zones: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    tels: '<rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><circle cx="12" cy="15" r="1.5"/>',
+    report: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>'
+  };
   function entryRow(scr, title, sub, right) {
-    return '<button class="item" data-act="goscr" data-v="' + scr + '"><span class="l"><span class="n">' + title + '</span><br><span class="s">' + sub + '</span></span><span style="text-align:right">' + (right || '') + ' <span class="go">›</span></span></button>';
+    return '<button class="tilebtn" data-act="goscr" data-v="' + scr + '"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[scr] + '</svg></span><span class="tt"><span class="n">' + title + '</span><span class="s">' + sub + '</span>' + (right ? '<span class="pl">' + right + '</span>' : '') + '</span></button>';
   }
   function siteView() {
     var site = curSite(), so = siteObj(site), list = empOf(site), t = tally(list);
     var h = backBar() + '<h2 style="margin:4px 2px 10px">' + esc(site || 'Aucun site') + '</h2>';
     if (!list.length) h += diagHtml(site);
     if (!isN1()) {
-      h += counter('Contrôle annuel (niveau 2)', so.da, YEAR, so.apar, so.acom) + '<div style="height:10px"></div>' + counter('Dernier contrôle mensuel', so.dm, MONTH, so.mpar, so.mcom);
-      h += '<button class="btn" data-act="annual"' + (site ? '' : ' disabled') + '>Contrôle annuel terminé</button>';
+      h += '<div class="two">' + counter('Annuel (niveau 2)', so.da, YEAR, so.apar, so.acom) + counter('Dernier mensuel', so.dm, MONTH, so.mpar, so.mcom) + '</div>';
     } else {
       h += counter('Dernier contrôle mensuel', so.dm, MONTH, so.mpar, so.mcom);
       h += '<button class="btn" data-act="monthly" style="margin-top:12px"' + (site ? '' : ' disabled') + '>✔ Contrôle mensuel fait</button>' +
@@ -354,9 +366,10 @@
       h += sg.length ? '<div class="card" style="display:flex;flex-wrap:wrap;gap:8px">' + sg.map(function (e) { return '<button class="pill sig rf" data-act="emp" data-v="' + esc(e.id) + '" style="font-size:18px;cursor:pointer">' + esc(nom(e)) + '</button>'; }).join('') + '</div>' : '<div class="card muted">Aucun appareil signalé.</div>';
     }
     var zs = zonesOf(site), nt = telsOf(site).length;
-    h += '<div class="group">Ce site</div><div class="list">' + entryRow('zones', 'Zones', plural(zs.length, 'zone', 'zones') + ' · ' + plural(t.n, 'bloc', 'blocs'), pills(t));
+    h += '<div class="group">Ce site</div><div class="tilegrid">' + entryRow('zones', 'Zones', plural(zs.length, 'zone', 'zones') + ' · ' + plural(t.n, 'bloc', 'blocs'), pills(t));
     if (!isN1()) h += entryRow('tels', 'Télécommandes', plural(nt, 'télécommande', 'télécommandes')) + entryRow('report', 'Rapport', 'Imprimer / PDF, export tableur') + entryRow('list', 'Liste des blocs', 'Recherche, ajout d’un bloc');
     h += '</div>';
+    if (!isN1()) h += '<div class="stickycta"><button class="btn" data-act="annual"' + (site ? '' : ' disabled') + '>Contrôle annuel terminé</button></div>';
     return h;
   }
 
@@ -378,6 +391,7 @@
   /* ---------- Zones ---------- */
   var ZN = null, REPFULL = false, SIGTXT = '', SIGMSG = '';
   function tally(list) { var o = { n: list.length, ok: 0, bad: 0, none: 0 }; list.forEach(function (e) { if (isDef(e)) o.bad++; else if (!e.dc) o.none++; else o.ok++; }); return o; }
+  function pbar(o) { var n = o.n || 1; return '<span class="pbar"><i style="width:' + (100 * o.ok / n) + '%;background:var(--ok)"></i><i style="width:' + (100 * o.bad / n) + '%;background:var(--bad)"></i></span>'; }
   function pills(o) { return '<span class="pill ok">' + o.ok + ' OK</span> <span class="pill bad">' + o.bad + ' en défaut</span> <span class="pill none">' + o.none + ' à contrôler</span>'; }
   function zonesView() {
     if (ZN && ZN.zone) return zoneDetail();
@@ -390,7 +404,7 @@
       if (!names.length) h += '<div class="card muted">Aucune zone dans ce bâtiment.</div>';
       h += '<div class="list">' + names.map(function (n) {
         var o = tally(z[n]);
-        return '<button class="item' + (o.bad ? ' def' : '') + '" data-act="zopen" data-v="' + esc(n) + '"><span class="l"><span class="n">' + esc(n) + '</span><br><span class="s">' + plural(o.n, 'bloc', 'blocs') + '</span></span><span style="text-align:right">' + pills(o) + '</span></button>';
+        return '<button class="item' + (o.bad ? ' def' : '') + '" data-act="zopen" data-v="' + esc(n) + '"><span class="l"><span class="n">' + esc(n) + '</span><br><span class="s">' + plural(o.n, 'bloc', 'blocs') + '</span>' + pbar(o) + '</span><span style="text-align:right">' + pills(o) + '</span></button>';
       }).join('') + '</div>';
       if (z['']) h += '<p class="muted" style="margin:12px 2px">' + plural(z[''].length, 'bloc sans zone', 'blocs sans zone') + ' dans ce bâtiment (voir « Liste des blocs » sur l’écran du site).</p>';
       return h;
@@ -401,7 +415,7 @@
     if (!list.length) h += diagHtml(site);
     h += '<div class="list">' + Object.keys(bats).sort(cmpNum).map(function (b) {
       var o = tally(bats[b]), nz = {}; bats[b].forEach(function (e) { if (e.zone) nz[e.zone] = 1; });
-      return '<button class="item' + (o.bad ? ' def' : '') + '" data-act="bopen" data-v="' + esc(b) + '"><span class="l"><span class="n">Bâtiment ' + esc(b) + '</span><br><span class="s">' + plural(Object.keys(nz).length, 'zone', 'zones') + ' · ' + plural(o.n, 'bloc', 'blocs') + '</span></span><span style="text-align:right">' + pills(o) + '</span></button>';
+      return '<button class="item' + (o.bad ? ' def' : '') + '" data-act="bopen" data-v="' + esc(b) + '"><span class="l"><span class="n">Bâtiment ' + esc(b) + '</span><br><span class="s">' + plural(Object.keys(nz).length, 'zone', 'zones') + ' · ' + plural(o.n, 'bloc', 'blocs') + '</span>' + pbar(o) + '</span><span style="text-align:right">' + pills(o) + '</span></button>';
     }).join('') +
     '</div>';
     return h;
@@ -417,7 +431,7 @@
       (isN1() ? '' : '<button class="btn sm sec" data-act="newzone" style="margin:10px 0 0">+ Ajouter un bloc dans cette zone</button>') +
       '<div class="tiles">' + l.map(function (e) {
         var c = e.res === SIG ? 'sig' : (isDef(e) ? 'bad' : (e.dc ? 'ok' : 'none'));
-        return '<div class="tile ' + c + '" role="button" tabindex="0" data-act="emp" data-v="' + esc(e.id) + '" title="' + esc(isDef(e) ? e.res : (e.dc ? 'OK' : 'À contrôler')) + '"><div class="tn"><b class="q">' + esc(nom(e)) + '</b>' + (isDef(e) ? '<small class="td">' + esc(e.res === SIG ? 'Signalé, à qualifier' : e.res) + '</small>' : '') + '</div>' +
+        return '<div class="tile ' + c + '" role="button" tabindex="0" data-act="emp" data-v="' + esc(e.id) + '" title="' + esc(isDef(e) ? e.res : (e.dc ? 'OK' : 'À contrôler')) + '"><div class="tn"><b class="q">' + esc(nom(e)) + '</b>' + (isDef(e) ? '' : '<small class="ts">' + (e.dc ? '✔ OK' : '○ À contrôler') + '</small>') + (isDef(e) ? '<small class="td">' + esc(e.res === SIG ? 'Signalé, à qualifier' : e.res) + '</small>' : '') + '</div>' +
           '<div class="tact"><button class="btn bad" data-act="maint" data-v="' + esc(e.id) + '" aria-label="' + (isN1() ? 'Signaler en défaut' : 'Maintenance à faire') + '">⚠</button>' + (isN1() ? '' : '<button class="btn ok" data-act="ack" data-v="' + esc(e.id) + '" aria-label="' + (isDef(e) ? 'Acquitter' : 'Contrôle OK') + '">✔</button>') + '</div></div>';
       }).join('') + '</div>';
     return h;
